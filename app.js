@@ -30,16 +30,7 @@ const EXAM_BANKS = {
   "25": typeof TASKS_25 !== "undefined" ? TASKS_25 : []
 };
 
-// Slik bygger du opp prøvene for hvert trinn (kan blande oppgaver fra "26" og "25"):
-// Hvert innslag er { exam: "26" | "25", number: 1..32 }
-const GRADE_TASK_PLANS = {
-  "4. trinn": [1, 4, 6, 10, 12, 15, 17, 18, 20, 21, 23, 26, 27, 32].map(n => ({ exam: "26", number: n })),
-  "5. trinn": [2, 5, 7, 8, 9, 12, 13, 14, 16, 19, 22, 23, 24, 26, 28, 30, 32].map(n => ({ exam: "26", number: n })),
-  "6. trinn": [3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 16, 17, 19, 20, 21, 24, 25, 27, 29, 31, 32].map(n => ({ exam: "26", number: n })),
-  "7. trinn": Array.from({ length: 32 }, (_, i) => ({ exam: "26", number: i + 1 }))
-};
-
-function buildTasksFromPlan(plan, infoPrefix = "26") {
+function buildTasksFromPlan(plan, infoPrefix = "26", customTitle = null) {
   const bank = EXAM_BANKS[infoPrefix] || EXAM_BANKS["26"];
   const startInfo = bank.find(t => t.id.startsWith("info-1"));
   const endListenInfo = bank.find(t => t.id.startsWith("info-end-listening"));
@@ -67,7 +58,12 @@ function buildTasksFromPlan(plan, infoPrefix = "26") {
   });
 
   const result = [];
-  if (startInfo) result.push({ ...startInfo });
+  if (startInfo) {
+    result.push({
+      ...startInfo,
+      title: customTitle || startInfo.title
+    });
+  }
   result.push(...listeningTasks);
   if (endListenInfo && listeningTasks.length > 0) result.push({ ...endListenInfo });
   if (startReadInfo && readingTasks.length > 0) result.push({ ...startReadInfo });
@@ -88,9 +84,9 @@ function buildTasksForGrade(grade, mode = "grade") {
     );
   }
   const plan = GRADE_TASK_PLANS[grade] || GRADE_TASK_PLANS["7. trinn"];
-  return buildTasksFromPlan(plan, "26");
+  const title = grade ? `Kartleggingsprøve i engelsk – ${grade}` : "Kartleggingsprøve i engelsk";
+  return buildTasksFromPlan(plan, "26", title);
 }
-
 
 
 function getCurrentSchoolPeriod(date = new Date()) {
