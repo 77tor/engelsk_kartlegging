@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kartleggingsprøve i engelsk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- === STARTSIDE / PÅLOGGING & LÆRERVISNING === -->
+  <div id="portal-overlay" class="portal-overlay">
+    
+    <!-- STEG 1: Velg rolle -->
+    <div id="portal-role-view" class="portal-card">
+      <div class="portal-logo">U</div>
+      <h1>Kartleggingsprøve i engelsk</h1>
+      <p class="portal-subtitle">Velg hvordan du vil logge på</p>
+      <div class="portal-role-buttons">
+        <button id="btn-choose-student" class="portal-btn primary">Logg på elev</button>
+        <button id="btn-choose-teacher" class="portal-btn secondary">Logg på lærer</button>
+      </div>
+    </div>
+
+    <!-- STEG 2A: Elevpålogging -->
+    <div id="portal-student-view" class="portal-card hidden">
+      <button type="button" class="portal-back-btn" data-back="portal-role-view">← Tilbake</button>
+      <h2>Elevpålogging</h2>
+      <p class="portal-subtitle">Fyll ut informasjonen før du starter prøven</p>
+
+      <form id="student-login-form" class="portal-form">
+        <label>
+          Periode / skoleår
+          <select id="student-period" required></select>
+        </label>
+
+        <div class="portal-row-two">
+          <label>
+            Trinn
+            <select id="student-grade" required>
+              <option value="" selected>Velg trinn...</option>
+              <option value="4. trinn">4. trinn</option>
+              <option value="5. trinn">5. trinn</option>
+              <option value="6. trinn">6. trinn</option>
+              <option value="7. trinn">7. trinn</option>
+            </select>
+          </label>
+
+          <label>
+            Klasse
+            <select id="student-class" required>
+              <option value="">Velg klasse...</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Navn (fornavn og etternavn)
+          <input type="text" id="student-name" placeholder="Skriv inn navnet ditt..." required autocomplete="off" />
+        </label>
+
+        <label>
+          Prøvekode (4 siffer)
+          <input type="password" id="student-code" inputmode="numeric" maxlength="10" placeholder="Skriv inn tallkode..." required autocomplete="off" />
+        </label>
+
+        <div id="student-login-error" class="portal-error-msg hidden"></div>
+
+        <button type="submit" class="portal-btn primary full-width">Start prøven</button>
+      </form>
+    </div>
+
+<!-- STEG 2B-1: Lærerpålogging (brukernavn og passord) -->
+    <div id="portal-teacher-login-view" class="portal-card hidden">
+      <button type="button" class="portal-back-btn" data-back="portal-role-view">← Tilbake</button>
+      <h2>Lærerpålogging</h2>
+      <p class="portal-subtitle">Logg inn med brukernavn og passord</p>
+
+      <form id="teacher-login-form" class="portal-form" autocomplete="on">
+        <label>
+          Brukernavn
+          <input type="text" id="teacher-username" name="username" placeholder="Skriv inn brukernavn..." required autocomplete="username" />
+        </label>
+
+        <label>
+          Passord
+          <input type="password" id="teacher-password" name="password" placeholder="Skriv inn passord..." required autocomplete="current-password" />
+        </label>
+
+        <label style="display: flex; align-items: center; gap: 8px; flex-direction: row; cursor: pointer; font-weight: normal;">
+          <input type="checkbox" id="teacher-remember-me" checked style="width: auto; margin: 0;" />
+          Husk innlogging på denne enheten
+        </label>
+
+        <div id="teacher-login-error" class="portal-error-msg hidden"></div>
+
+        <button type="submit" class="portal-btn primary full-width">Logg inn</button>
+      </form>
+    </div>
+
+    <!-- STEG 2B-2: Lærer-meny (vises etter godkjent innlogging) -->
+    <div id="portal-teacher-view" class="portal-card hidden">
+      <button type="button" class="portal-back-btn" data-back="portal-role-view">← Logg ut</button>
+      <h2>Lærerportal</h2>
+      <p class="portal-subtitle">Hva ønsker du å gjøre?</p>
+
+      <div class="portal-form" style="margin-bottom: 14px;">
+        <label>
+          Velg prøve eller trinn for visning
+          <select id="portal-teacher-exam-select">
+            <option value="exam-26">Hele NP5-ENG-26 (32 oppgaver + fasit)</option>
+            <option value="exam-25">Hele NP5-ENG-25 (32 oppgaver + fasit)</option>
+            <option value="4. trinn">4. trinn (tilpasset prøve)</option>
+            <option value="5. trinn">5. trinn (tilpasset prøve)</option>
+            <option value="6. trinn">6. trinn (tilpasset prøve)</option>
+            <option value="7. trinn">7. trinn (tilpasset prøve)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="portal-role-buttons">
+        <button id="btn-teacher-preview" class="portal-btn primary">Se prøve (med fasit og verktøy)</button>
+        <button id="btn-teacher-results" class="portal-btn secondary">Se resultater</button>
+      </div>
+    </div>
+
+    <!-- STEG 2C: Lærer – Resultatoversikt fra Firebase -->
+    <div id="portal-results-view" class="portal-card wide hidden">
+      <div class="results-header-bar">
+        <button type="button" class="portal-back-btn" data-back="portal-teacher-view">← Tilbake</button>
+        <h2>Resultater fra gjennomførte prøver</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="btn-show-class-matrix" class="portal-btn primary small hidden">Vis klasseresultater</button>
+          <button id="btn-refresh-results" class="portal-btn small">Oppdater</button>
+        </div>
+      </div>
+
+      <div class="results-filters">
+        <label>
+          Periode / år
+          <select id="filter-period">
+            <option value="ALL">Alle perioder</option>
+          </select>
+        </label>
+        <label>
+          Trinn
+          <select id="filter-grade">
+            <option value="ALL" selected>Velg trinn</option>
+            <option value="4. trinn">4. trinn</option>
+            <option value="5. trinn">5. trinn</option>
+            <option value="6. trinn">6. trinn</option>
+            <option value="7. trinn">7. trinn</option>
+          </select>
+        </label>
+        <label>
+          Klasse
+          <select id="filter-class">
+            <option value="ALL" selected>Velg klasser</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </label>
+        <label>
+          Søk etter elev
+          <input type="text" id="filter-student" placeholder="Navn på elev..." />
+        </label>
+      </div>
+
+      <div id="firebase-status-msg" class="firebase-status"></div>
+
+      <div class="results-table-wrap">
+        <table class="results-admin-table">
+          <thead>
+            <tr>
+              <th>Dato</th>
+              <th>Periode</th>
+              <th>Trinn / Klasse</th>
+              <th>Elev</th>
+              <th>Poengsum</th>
+              <th>Prosent</th>
+              <th>Status</th>
+              <th>Detaljer</th>
+            </tr>
+          </thead>
+          <tbody id="results-admin-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MODAL: FULL KLASSEOVERSIKT -->
+    <div id="class-matrix-modal" class="class-matrix-modal hidden">
+      <div class="class-matrix-content">
+        <div class="class-matrix-header">
+          <div>
+            <h2 id="class-matrix-title">Klasseresultater</h2>
+            <p id="class-matrix-summary" class="class-matrix-summary"></p>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button type="button" onclick="window.print()" class="portal-btn small">Skriv ut / PDF</button>
+            <button type="button" id="close-class-matrix" class="close-btn" aria-label="Lukk">&times;</button>
+          </div>
+        </div>
+
+        <div class="class-matrix-legend">
+          <span><span class="dot-badge correct">✓</span> Riktig svar</span>
+          <span><span class="dot-badge wrong">✕</span> Feil / ikke besvart</span>
+          <span><span class="critical-pill">Under 20 %</span> Kritisk grense</span>
+        </div>
+
+        <div class="class-matrix-scroll">
+          <table id="class-matrix-table" class="class-matrix-table"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topptekst med U-logo -->
+  <header class="top-bar">
+    <div class="logo-u" aria-label="Prøveplattform">
+      <svg width="28" height="32" viewBox="0 0 28 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 0H7V19C7 22.866 10.134 26 14 26C17.866 26 21 22.866 21 19V0H28V19C28 26.732 21.732 32 14 32C6.26801 32 0 26.732 0 19V0Z" fill="#232B32"/>
+        <path d="M21 0H28V14H21V0Z" fill="#68A387"/>
+      </svg>
+    </div>
+
+    <!-- Lærerverktøy oppe i høyre hjørne -->
+    <div id="teacher-tools" class="teacher-tools" style="display: none;">
+      <select id="teacher-exam-select" class="debug-btn" title="Velg prøve eller trinn for visning">
+        <option value="exam-26">Hele NP5-ENG-26 (32 oppg.)</option>
+        <option value="exam-25">Hele NP5-ENG-25 (32 oppg.)</option>
+        <option value="4. trinn">4. trinn (tilpasset)</option>
+        <option value="5. trinn">5. trinn (tilpasset)</option>
+        <option value="6. trinn">6. trinn (tilpasset)</option>
+        <option value="7. trinn">7. trinn (tilpasset)</option>
+      </select>
+      <button id="debug-coord-btn" class="debug-btn" title="Klikk i bildet for å finne X/Y-koordinater">
+        Koordinat-hjelper: AV
+      </button>
+      <button id="show-answer-btn" class="debug-btn" title="Viser godkjent klikkområde / fasit på oppgaven">
+        Vis fasit-område: AV
+      </button>
+      <button id="back-to-portal-btn" class="debug-btn" title="Tilbake til lærermeny">
+        Lærermeny
+      </button>
+    </div>
+  </header>
+
+  <!-- Hovedinnhold for oppgaven -->
+  <main id="task-container" class="task-container">
+    <!-- Fylles dynamisk av app.js -->
+  </main>
+
+  <!-- Oversikts-modal (OVERSIKT-knappen nede til høyre) -->
+  <div id="overview-modal" class="overview-modal hidden">
+    <div class="overview-content">
+      <div class="overview-header">
+        <h2>Oversikt over oppgaver</h2>
+        <button id="close-overview" class="close-btn">&times;</button>
+      </div>
+      <div id="overview-grid" class="overview-grid"></div>
+      <div class="overview-footer">
+        <button id="finish-test-btn" class="primary-btn">Lever prøve og se resultat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resultatvisning etter innlevering -->
+  <div id="result-modal" class="overview-modal hidden">
+    <div class="overview-content">
+      <h2>Resultat – Kartleggingsprøve</h2>
+      <p id="result-summary"></p>
+      <div id="result-details" class="result-details"></div>
+      <div class="overview-footer">
+        <button onclick="location.reload()" class="primary-btn">Avslutt til startside</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bunnmeny for navigasjon (identisk stil som Udir) -->
+  <footer class="bottom-nav">
+    <button id="prev-btn" class="nav-circle-btn prev-btn" aria-label="Forrige oppgave">
+      &#8592;
+    </button>
+
+    <div id="pagination-list" class="pagination-list">
+      <!-- Sirkler (i, 1, 2, 3...) genereres av app.js -->
+    </div>
+
+    <div class="right-controls">
+      <button id="overview-btn" class="overview-toggle-btn">
+        &#8963; OVERSIKT (<span id="total-tasks-count">0</span>)
+      </button>
+      <button id="next-btn" class="nav-circle-btn next-btn" aria-label="Neste oppgave">
+        &#8594;
+      </button>
+    </div>
+  </footer>
+
+  <!-- Firebase App + Firestore -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="tasks.js"></script>
+  <script src="tasks_25.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
