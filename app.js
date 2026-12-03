@@ -114,6 +114,23 @@ function generateSchoolPeriods(now = new Date()) {
   return periods;
 }
 
+// Tolker prøvekode på formatet H265A, V276C osv.
+function parseExamCode(rawCode) {
+  const code = (rawCode || "").trim().toUpperCase();
+  const match = code.match(/^([HV])(\d{2})([4-7])([A-ZÆØÅ])$/);
+  if (!match) return null;
+
+  const [, semesterCode, yearShort, gradeDigit, classLetter] = match;
+  return {
+    code,
+    semester: semesterCode === "H" ? "Høst" : "Vår",
+    year: `20${yearShort}`,
+    termLabel: `${semesterCode}${yearShort}`, // F.eks. "H26"
+    grade: `${gradeDigit}. trinn`,
+    className: classLetter
+  };
+}
+
 // === 3. TILSTAND FOR PRØVEN ===
 let currentIndex = 0;
 let debugCoords = false;
@@ -273,6 +290,178 @@ function isTaskAnswered(task) {
   return true;
 }
 
+
+function openTeacherSubmitCodeModal({ isIncomplete = false, closeOverviewAfter = false } = {}) {
+  const existing = document.getElementById("teacher-code-modal");
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "teacher-code-modal";
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:3000;padding:16px;";
+
+  const title = isIncomplete ? "Lever uferdig prøve (lærerkode)" : "Godkjenn og lever prøve";
+  const desc = isIncomplete
+    ? "Prøven har ubesvarte oppgaver. Lærer må taste inn koden for å levere uferdig prøve."
+    : "Lærer må taste inn koden for å godkjenne og levere prøven.";
+
+  overlay.innerHTML = `
+    <div class="modal-content" style="background:#fff;border-radius:12px;padding:24px;width:100%;max-width:420px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+      <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="margin:0;font-size:18px;color:#1f2428;">${title}</h3>
+        <button type="button" class="close-btn" id="close-teacher-code-modal" style="background:none;border:none;font-size:22px;cursor:pointer;color:#57606a;line-height:1;">&times;</button>
+      </div>
+      <p style="font-size:14.5px;color:#57606a;margin:8px 0 16px;line-height:1.45;">${desc}</p>
+      <input type="password" id="teacher-modal-code-input" inputmode="numeric" maxlength="6" placeholder="Tast inn lærerkode..." autocomplete="off"
+        style="width:100%;box-sizing:border-box;height:44px;text-align:center;font-size:18px;font-weight:700;letter-spacing:3px;border:1.5px solid #0066cc;border-radius:8px;margin-bottom:10px;" />
+      <div id="teacher-modal-code-error" class="portal-error-msg hidden" style="margin-bottom:10px;"></div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:6px;">
+        <button type="button" id="cancel-teacher-code-btn" class="portal-btn secondary" style="flex:1;">Avbryt</button>
+        <button type="button" id="confirm-teacher-code-btn" class="portal-btn primary" style="flex:1;">Lever prøve</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const input = overlay.querySelector("#teacher-modal-code-input");
+  const errorEl = overlay.querySelector("#teacher-modal-code-error");
+  const closeModal = () => overlay.remove();
+
+  overlay.querySelector("#close-teacher-code-modal").addEventListener("click", closeModal);
+  overlay.querySelector("#cancel-teacher-code-btn").addEventListener("click", closeModal);
+
+  const verifyAndSubmit = () => {
+    if ((input.value || "").trim() === TEACHER_SUBMIT_CODE) {
+      closeModal();
+      if (closeOverviewAfter && typeof overviewModal !== "undefined") {
+        overviewModal.classList.add("hidden");
+      }
+      showResults();
+    } else {
+      errorEl.textContent = "Feil lærerkode. Prøv igjen.";
+      errorEl.classList.remove("hidden");
+      input.value = "";
+      input.focus();
+    }
+  };
+
+  overlay.querySelector("#confirm-teacher-code-btn").addEventListener("click", verifyAndSubmit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      verifyAndSubmit();
+    } else if (e.key === "Escape") {
+      closeModal();
+    }
+  });
+
+  setTimeout(() => input.focus(), 30);
+}
+
+function buildFinalOverviewPanel(container, { allowClose = false } = {}) {
+  const questionTasks = activeTasks
+    .map((task, idx) => ({ task, idx }))
+    .filter(({ task }) => task.type !== "info");
+
+  const unanswered = questionTasks.filter(({ task }) => !isTaskAnswered(task));
+  const allAnswered = unanswered.length === 0;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "final-overview-card";
+
+  // Tittel + evt. lukkeknapp (kun i pop-up underveis)
+  const header = document.createElement("div");
+  header.className = "final-overview-header";
+  header.innerHTML = `<h2>Oversikt over oppgaver</h2>`;
+  if (allowClose) {
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "close-btn";
+    closeBtn.innerHTML = "&times;";
+    closeBtn.addEventListener("click", () => overviewModal.classList.add("hidden"));
+    header.appendChild(closeBtn);
+  }
+  wrapper.appendChild(header);
+
+  // Rutenett med alle oppgavene
+  const grid = document.createElement("div");
+  grid.className = "overview-grid";
+  questionTasks.forEach(({ task, idx }) => {
+    const answered = isTaskAnswered(task);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `overview-item ${answered ? "answered" : ""}`;
+    btn.textContent = task.number;
+    btn.title = answered ? `Oppgave ${task.number}: Besvart` : `Oppgave ${task.number}: Ikke besvart`;
+    btn.addEventListener("click", () => {
+      if (allowClose) overviewModal.classList.add("hidden");
+      currentIndex = idx;
+      renderTask(currentIndex);
+      renderPagination();
+    });
+    grid.appendChild(btn);
+  });
+  wrapper.appendChild(grid);
+
+  // Forklaring på farger
+  const legend = document.createElement("div");
+  legend.className = "final-overview-legend";
+  legend.innerHTML = `
+    <span><i class="legend-box answered"></i> Besvart (${questionTasks.length - unanswered.length} av ${questionTasks.length})</span>
+    <span><i class="legend-box"></i> Ikke besvart (${unanswered.length})</span>
+  `;
+  wrapper.appendChild(legend);
+
+  // Status og lærerkontroll
+  const statusBox = document.createElement("div");
+  statusBox.className = "final-submit-box";
+
+  if (userRole === "teacher") {
+    statusBox.innerHTML = `
+      <p class="final-info-ok">Lærervisning: Du kan forhåndsvise resultatet direkte.</p>
+      <button type="button" id="teacher-direct-submit-btn" class="portal-btn primary">Vis resultatoversikt</button>
+    `;
+    wrapper.appendChild(statusBox);
+    container.appendChild(wrapper);
+    statusBox.querySelector("#teacher-direct-submit-btn").addEventListener("click", showResults);
+    return;
+  }
+
+  if (!allAnswered) {
+    const missingList = unanswered.map(u => u.task.number).join(", ");
+    statusBox.classList.add("locked");
+    statusBox.innerHTML = `
+      <p class="final-warn-title">Du kan ikke levere prøven ennå</p>
+      <p class="final-warn-text">Du må svare på alle oppgavene før du kan levere. Klikk på de hvite tallene over for å gå til oppgavene som mangler (<strong>oppgave ${missingList}</strong>).</p>
+    `;
+    wrapper.appendChild(statusBox);
+
+    // Diskret knapp nederst til høyre for lærer som vil levere uferdig prøve
+    const subtleRow = document.createElement("div");
+    subtleRow.className = "subtle-incomplete-row";
+    subtleRow.innerHTML = `<button type="button" class="subtle-incomplete-btn">Lever uferdig prøve</button>`;
+    wrapper.appendChild(subtleRow);
+    container.appendChild(wrapper);
+
+    subtleRow.querySelector(".subtle-incomplete-btn").addEventListener("click", () => {
+      openTeacherSubmitCodeModal({ isIncomplete: true, closeOverviewAfter: allowClose });
+    });
+  } else {
+    statusBox.classList.add("ready");
+    statusBox.innerHTML = `
+      <p class="final-ready-title">Alle oppgavene er besvart!</p>
+      <p class="final-ready-text">Rekk opp hånden. <strong>En lærer må se over skjermen din</strong> før dere trykker på knappen under for å levere prøven.</p>
+      <button type="button" id="open-teacher-submit-btn" class="portal-btn primary">Lever prøve</button>
+    `;
+    wrapper.appendChild(statusBox);
+    container.appendChild(wrapper);
+
+    statusBox.querySelector("#open-teacher-submit-btn").addEventListener("click", () => {
+      openTeacherSubmitCodeModal({ isIncomplete: false, closeOverviewAfter: allowClose });
+    });
+  }
+}
+
 // === 6. VISNING AV OPPGAVE ===
 function renderTask(index) {
   const task = activeTasks[index];
@@ -280,9 +469,16 @@ function renderTask(index) {
   taskContainer.innerHTML = "";
 
   prevBtn.disabled = index === 0;
+  nextBtn.disabled = index === activeTasks.length - 1;
 
   // Infoskjerm ("i")
   if (task.type === "info") {
+    // Siste "i"-side: vis oppgaveoversikt og lærerkontroll for innlevering
+    if (index === activeTasks.length - 1 && task.layout !== "answer-key") {
+      buildFinalOverviewPanel(taskContainer, { allowClose: false });
+      return;
+    }
+
     if (task.layout === "answer-key") {
       const wrap = document.createElement("div");
       wrap.className = "answer-key-container";
@@ -1185,25 +1381,14 @@ function renderPagination() {
 }
 
 function openOverview() {
-  overviewGrid.innerHTML = "";
-  activeTasks.forEach((task, idx) => {
-    if (task.type === "info") return;
-    const btn = document.createElement("button");
-    btn.className = "page-dot";
-    btn.style.width = "100%";
-    btn.style.borderRadius = "6px";
-    btn.textContent = task.number;
-    if (isTaskAnswered(task)) btn.classList.add("answered");
-    if (idx === currentIndex) btn.classList.add("active");
-
-    btn.addEventListener("click", () => {
-      overviewModal.classList.add("hidden");
-      goToTask(idx);
-    });
-    overviewGrid.appendChild(btn);
-  });
+  const modalContent = overviewModal.querySelector(".modal-content");
+  if (modalContent) {
+    modalContent.innerHTML = "";
+    buildFinalOverviewPanel(modalContent, { allowClose: true });
+  }
   overviewModal.classList.remove("hidden");
 }
+
 
 // === 8. RESULTATBEREGNING & LAGRING I FIREBASE ===
 function showResults() {
@@ -1221,65 +1406,102 @@ function showResults() {
 
   activeTasks.forEach(task => {
     if (task.type === "info") return;
-    total++;
 
     const ans = userAnswers[task.id];
-    let isCorrect = false;
+    let taskScore = 0;
+    let taskMax = 1;
 
-    if (task.type === "hotspot" && ans) {
-      const areas = task.targetAreas || (task.targetArea ? [task.targetArea] : []);
-      isCorrect = areas.some(area =>
-        ans.x >= area.xMin && ans.x <= area.xMax && ans.y >= area.yMin && ans.y <= area.yMax
-      );
+    if (task.type === "hotspot") {
+      taskMax = 1;
+      if (ans) {
+        const areas = task.targetAreas || (task.targetArea ? [task.targetArea] : []);
+        const hit = areas.some(area =>
+          ans.x >= area.xMin && ans.x <= area.xMax && ans.y >= area.yMin && ans.y <= area.yMax
+        );
+        taskScore = hit ? 1 : 0;
+      }
     } else if (task.type === "image-choice" || task.type === "text-choice") {
-      isCorrect = ans === task.correctOption;
-    } else if (task.type === "multi-text-choice" && ans) {
-      isCorrect = task.questions.every(q => ans[q.id] === q.correctOption);
-    } else if (task.type === "image-order" && Array.isArray(ans)) {
-      isCorrect = task.correctOrder.every((id, idx) => ans[idx] === id);
-    } else if (task.type === "table-match" && Array.isArray(ans)) {
-      isCorrect =
-        ans.length === task.correctPairs.length &&
-        task.correctPairs.every(pair => ans.includes(pair));
-    } else if (task.type === "drag-to-hotspot" && ans) {
-      const areas = task.targetAreas || (task.targetArea ? [task.targetArea] : []);
-      const inArea = areas.some(area =>
-        ans.x >= area.xMin && ans.x <= area.xMax && ans.y >= area.yMin && ans.y <= area.yMax
-      );
-      isCorrect = ans.itemId === task.correctItemId && inArea;
-    } else if (task.type === "cloze-dropdown" && ans) {
+      taskMax = 1;
+      taskScore = ans === task.correctOption ? 1 : 0;
+    } else if (task.type === "multi-text-choice") {
+      taskMax = task.questions.length;
+      if (ans) {
+        taskScore = task.questions.filter(q => ans[q.id] === q.correctOption).length;
+      }
+    } else if (task.type === "image-order") {
+      taskMax = task.correctOrder.length;
+      if (Array.isArray(ans)) {
+        taskScore = task.correctOrder.filter((id, idx) => ans[idx] === id).length;
+      }
+    } else if (task.type === "table-match") {
+      taskMax = task.correctPairs.length;
+      if (Array.isArray(ans)) {
+        taskScore = task.correctPairs.filter(pair => ans.includes(pair)).length;
+      }
+    } else if (task.type === "drag-to-hotspot") {
+      taskMax = 1;
+      if (ans) {
+        const areas = task.targetAreas || (task.targetArea ? [task.targetArea] : []);
+        const inArea = areas.some(area =>
+          ans.x >= area.xMin && ans.x <= area.xMax && ans.y >= area.yMin && ans.y <= area.yMax
+        );
+        taskScore = (ans.itemId === task.correctItemId && inArea) ? 1 : 0;
+      }
+    } else if (task.type === "cloze-dropdown") {
       const blanks = task.segments.filter(s => typeof s === "object");
-      isCorrect = blanks.every(b => ans[b.id] === b.correct);
+      taskMax = blanks.length;
+      if (ans) {
+        taskScore = blanks.filter(b => ans[b.id] === b.correct).length;
+      }
     } else if (task.type === "text-highlight-select") {
-      isCorrect = ans === task.correctName;
-    } else if (task.type === "cloze-text-input" && ans) {
+      taskMax = 1;
+      taskScore = ans === task.correctName ? 1 : 0;
+    } else if (task.type === "cloze-text-input") {
       const blanks = task.paragraphs.flat().filter(s => typeof s === "object");
-      isCorrect = blanks.every(b =>
-        ans[b.id] && ans[b.id].trim().toLowerCase() === b.correct.toLowerCase()
-      );
+      taskMax = blanks.length;
+      if (ans) {
+        taskScore = blanks.filter(b =>
+          ans[b.id] && ans[b.id].trim().toLowerCase() === b.correct.toLowerCase()
+        ).length;
+      }
     }
 
-if (isCorrect) score++;
+    score += taskScore;
+    total += taskMax;
+
+    const isFullCorrect = taskScore === taskMax;
+    const isPartial = taskScore > 0 && taskScore < taskMax;
     const answered = isTaskAnswered(task);
-taskResultList.push({
+
+    taskResultList.push({
       number: task.number,
       originalNumber: task.originalNumber || task.number,
       taskKey: task.taskKey || `${task.examSource || "26"}:${task.originalNumber || task.number}`,
-      correct: isCorrect,
+      score: taskScore,
+      maxScore: taskMax,
+      correct: isFullCorrect,
       answered
     });
 
     const row = document.createElement("div");
-    row.className = `result-row ${isCorrect ? "correct" : "wrong"}`;
-    row.textContent = `Oppgave ${task.number}: ${isCorrect ? "Riktig" : (answered ? "Feil svar" : "Ikke besvart")}`;
+    row.className = `result-row ${isFullCorrect ? "correct" : (isPartial ? "partial" : "wrong")}`;
+
+    if (taskMax > 1) {
+      row.textContent = `Oppgave ${task.number}: ${taskScore} av ${taskMax} riktige${!answered ? " (ikke besvart)" : ""}`;
+    } else {
+      row.textContent = `Oppgave ${task.number}: ${isFullCorrect ? "Riktig" : (answered ? "Feil svar" : "Ikke besvart")}`;
+    }
     resultDetails.appendChild(row);
   });
 
-  resultSummary.innerHTML = `<strong>Poengsum: ${score} av ${total} riktige</strong>`;
-
+// Hvis innlogget som elev: lagre i Firebase og vis kun bekreftelse (ingen poeng/fasit)
   if (userRole === "student" && currentStudent) {
+    resultDetails.innerHTML = "";
+    resultSummary.innerHTML = "";
+
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
     const payload = {
+      examCode: currentStudent.examCode || "",
       period: currentStudent.period,
       grade: currentStudent.grade,
       className: currentStudent.className,
@@ -1291,18 +1513,43 @@ taskResultList.push({
       submittedAt: new Date().toISOString()
     };
 
+    const showSubmittedScreen = (statusHtml) => {
+      const box = resultModal.firstElementChild;
+      if (box) {
+        box.innerHTML = `
+          <div style="text-align:center;padding:24px 16px;">
+            <div style="width:64px;height:64px;border-radius:50%;background:#e6f4ea;color:#155724;font-size:32px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px;">✓</div>
+            <h2 style="margin:0 0 10px;font-size:22px;color:#1f2428;">Prøven er levert!</h2>
+            <p style="font-size:16px;color:#24292f;margin:0 0 8px;">Takk for innsatsen, <strong>${currentStudent.name}</strong>.</p>
+            <p style="font-size:15px;color:#57606a;margin:0 0 18px;">Du er nå ferdig og kan lukke denne nettsiden.</p>
+            ${statusHtml}
+          </div>
+        `;
+      }
+      resultModal.classList.remove("hidden");
+    };
+
     if (db) {
       db.collection("exam_results").add(payload)
         .then(() => {
-          resultSummary.innerHTML += `<div style="margin-top:8px;font-size:14px;color:#155724;">✓ Resultatet er lagret for ${currentStudent.name} (${currentStudent.grade} ${currentStudent.className}, ${currentStudent.period}).</div>`;
+          showSubmittedScreen(
+            `<div style="font-size:13.5px;color:#155724;background:#e6f4ea;padding:10px 14px;border-radius:6px;display:inline-block;">Besvarelsen er registrert (${currentStudent.grade} ${currentStudent.className}).</div>`
+          );
         })
         .catch(err => {
           console.error("Feil ved lagring til Firebase:", err);
-          resultSummary.innerHTML += `<div style="margin-top:8px;font-size:14px;color:#b42318;">Kunne ikke lagre til databasen. Sjekk internettilkobling eller Firebase Rules.</div>`;
+          showSubmittedScreen(
+            `<div style="font-size:13.5px;color:#b42318;background:#fde8e8;padding:10px 14px;border-radius:6px;display:inline-block;">Merk: Kunne ikke koble til databasen. Gi beskjed til lærer før du lukker siden.</div>`
+          );
         });
+    } else {
+      showSubmittedScreen("");
     }
+    return;
   }
 
+  // Lærermodus: vis poengsum og detaljert gjennomgang som før
+  resultSummary.innerHTML = `<strong>Poengsum: ${score} av ${total} poeng</strong>`;
   resultModal.classList.remove("hidden");
 }
 
@@ -1318,17 +1565,15 @@ function init() {
     if (currentIndex > 0) goToTask(currentIndex - 1);
   });
 
-  nextBtn.addEventListener("click", () => {
+nextBtn.addEventListener("click", () => {
     if (currentIndex < activeTasks.length - 1) {
       goToTask(currentIndex + 1);
-    } else {
-      openOverview();
     }
   });
 
   overviewBtn.addEventListener("click", openOverview);
-  closeOverview.addEventListener("click", () => overviewModal.classList.add("hidden"));
-  finishTestBtn.addEventListener("click", showResults);
+  if (closeOverview) closeOverview.addEventListener("click", () => overviewModal.classList.add("hidden"));
+  if (finishTestBtn) finishTestBtn.addEventListener("click", showResults);
 
   const showAnswerBtn = document.getElementById("show-answer-btn");
 
@@ -1347,9 +1592,9 @@ function init() {
 }
 
 // === INNLOGGINGSKODER ===
-const STUDENT_ACCESS_CODE = "1234";
 const TEACHER_USERNAME = "Haanes";
 const TEACHER_PASSWORD = "Hest1234";
+const TEACHER_SUBMIT_CODE = "4635";
 
 function showPortalView(viewId) {
   [
@@ -1413,24 +1658,27 @@ function startTestAsTeacher(mode = "exam-26") {
 function initPortal() {
   const periodSelect = document.getElementById("student-period");
   const filterPeriodSelect = document.getElementById("filter-period");
-  if (!periodSelect) return;
 
   const TEACHER_STORAGE_KEY = "np5_teacher_saved_login";
   const currentPeriod = getCurrentSchoolPeriod();
   const periods = generateSchoolPeriods();
 
   periods.forEach(p => {
-    const opt = document.createElement("option");
-    opt.value = p;
-    opt.textContent = p;
-    if (p === currentPeriod) opt.selected = true;
-    periodSelect.appendChild(opt);
+    if (periodSelect) {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      if (p === currentPeriod) opt.selected = true;
+      periodSelect.appendChild(opt);
+    }
 
-    const fOpt = document.createElement("option");
-    fOpt.value = p;
-    fOpt.textContent = p;
-    if (p === currentPeriod) fOpt.selected = true;
-    filterPeriodSelect.appendChild(fOpt);
+    if (filterPeriodSelect) {
+      const fOpt = document.createElement("option");
+      fOpt.value = p;
+      fOpt.textContent = p;
+      if (p === currentPeriod) fOpt.selected = true;
+      filterPeriodSelect.appendChild(fOpt);
+    }
   });
 
   document.getElementById("btn-choose-student").addEventListener("click", () => {
@@ -1486,27 +1734,110 @@ function initPortal() {
     });
   }
 
-  // Elevpålogging med tallkode (1234)
+// Returnerer gyldig kode-prefiks basert på dagens dato:
+  // 1. jan – 31. jul => V + år (f.eks. V27)
+  // 1. aug – 31. des => H + år (f.eks. H26)
+  function getExpectedCodePrefix(date = new Date()) {
+    const month = date.getMonth(); // 0 = jan, 6 = jul, 7 = aug, 11 = des
+    const yearShort = String(date.getFullYear()).slice(-2);
+    const semesterCode = month >= 7 ? "H" : "V";
+    return `${semesterCode}${yearShort}`;
+  }
+
+  // Tolker prøvekode på formatet H265A, V276C osv. og validerer mot gjeldende tidsrom
+  function parseExamCode(rawCode) {
+    const code = (rawCode || "").trim().toUpperCase();
+    const match = code.match(/^([HV])(\d{2})([4-7])([A-ZÆØÅ])$/);
+    if (!match) return null;
+
+    const [, semesterCode, yearShort, gradeDigit, classLetter] = match;
+    const expectedPrefix = getExpectedCodePrefix();
+    const enteredPrefix = `${semesterCode}${yearShort}`;
+
+    if (enteredPrefix !== expectedPrefix) {
+      return {
+        invalidPeriod: true,
+        expectedPrefix,
+        enteredPrefix
+      };
+    }
+
+    const semester = semesterCode === "H" ? "Høsten" : "Våren";
+    const year = `20${yearShort}`;
+    return {
+      invalidPeriod: false,
+      code,
+      semester,
+      year,
+      period: `${semester} ${year}`,
+      grade: `${gradeDigit}. trinn`,
+      className: classLetter
+    };
+  }
+
+  // Fyll ut trinn/periode og klasse automatisk mens eleven skriver prøvekoden
+  const studentCodeInput = document.getElementById("student-code");
+  if (studentCodeInput) {
+    studentCodeInput.addEventListener("input", () => {
+      const parsed = parseExamCode(studentCodeInput.value);
+      const gradeField = document.getElementById("student-grade");
+      const classField = document.getElementById("student-class");
+      const errorEl = document.getElementById("student-login-error");
+
+      if (parsed && !parsed.invalidPeriod) {
+        if (gradeField) gradeField.value = `${parsed.grade} (${parsed.period})`;
+        if (classField) classField.value = `Klasse ${parsed.className}`;
+        if (errorEl) errorEl.classList.add("hidden");
+      } else {
+        if (gradeField) gradeField.value = "";
+        if (classField) classField.value = "";
+        if (parsed && parsed.invalidPeriod && errorEl) {
+          errorEl.textContent = `Prøvekoden må starte med ${parsed.expectedPrefix} for dette halvåret (du skrev ${parsed.enteredPrefix}).`;
+          errorEl.classList.remove("hidden");
+        } else if (errorEl) {
+          errorEl.classList.add("hidden");
+        }
+      }
+    });
+  }
+
+  // Elevpålogging med prøvekode (f.eks. H265A)
   document.getElementById("student-login-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const errorEl = document.getElementById("student-login-error");
-    const enteredCode = document.getElementById("student-code").value.trim();
+    const parsed = parseExamCode(document.getElementById("student-code").value);
+    const name = document.getElementById("student-name").value.trim();
 
-    if (enteredCode !== STUDENT_ACCESS_CODE) {
-      errorEl.textContent = "Feil prøvekode. Prøv igjen.";
+    if (!parsed) {
+      const expected = getExpectedCodePrefix();
+      errorEl.textContent = `Ugyldig prøvekode. Skriv 5 tegn på formen ${expected}5A (${expected} + trinn 4–7 + klasse).`;
       errorEl.classList.remove("hidden");
       document.getElementById("student-code").focus();
       return;
     }
 
+    if (parsed.invalidPeriod) {
+      errorEl.textContent = `Ugyldig tidsrom i koden. Koden må begynne med ${parsed.expectedPrefix} nå.`;
+      errorEl.classList.remove("hidden");
+      document.getElementById("student-code").focus();
+      return;
+    }
+
+    if (!name) {
+      errorEl.textContent = "Skriv inn navnet ditt.";
+      errorEl.classList.remove("hidden");
+      document.getElementById("student-name").focus();
+      return;
+    }
+
     errorEl.classList.add("hidden");
     const studentInfo = {
-      period: document.getElementById("student-period").value,
-      grade: document.getElementById("student-grade").value,
-      className: document.getElementById("student-class").value,
-      name: document.getElementById("student-name").value.trim()
+      period: parsed.period,
+      grade: parsed.grade,
+      className: parsed.className,
+      examCode: parsed.code,
+      name
     };
-    if (!studentInfo.name) return;
     startTestAsStudent(studentInfo);
   });
 
@@ -1603,6 +1934,13 @@ async function loadTeacherResults() {
   }
 }
 
+function matchesPeriod(recordPeriod, filterPeriod) {
+  if (filterPeriod === "ALL") return true;
+  if (!recordPeriod) return false;
+  const norm = s => s.replace("Høsten", "Høst").replace("Våren", "Vår").trim();
+  return norm(recordPeriod) === norm(filterPeriod);
+}
+
 function renderFilteredResults() {
   const tbody = document.getElementById("results-admin-tbody");
   tbody.innerHTML = "";
@@ -1620,7 +1958,7 @@ function renderFilteredResults() {
   }
 
   const filtered = cachedResults.filter(r => {
-    if (fPeriod !== "ALL" && r.period !== fPeriod) return false;
+    if (!matchesPeriod(r.period, fPeriod)) return false;
     if (fGrade !== "ALL" && r.grade !== fGrade) return false;
     if (fClass !== "ALL" && r.className !== fClass) return false;
     if (fStudent && !(r.studentName || "").toLowerCase().includes(fStudent)) return false;
@@ -1654,10 +1992,13 @@ function renderFilteredResults() {
       <td><button class="detail-pill-btn">Vis oppgaver</button></td>
     `;
 
-    tr.querySelector(".detail-pill-btn").addEventListener("click", () => {
-      const lines = (r.taskResults || []).map(t =>
-        `Oppgave ${t.number}: ${t.correct ? "Riktig" : (t.answered ? "Feil" : "Ikke besvart")}`
-      );
+tr.querySelector(".detail-pill-btn").addEventListener("click", () => {
+      const lines = (r.taskResults || []).map(t => {
+        if ((t.maxScore || 1) > 1) {
+          return `Oppgave ${t.number}: ${t.score ?? (t.correct ? t.maxScore : 0)} av ${t.maxScore} riktige`;
+        }
+        return `Oppgave ${t.number}: ${t.correct ? "Riktig" : (t.answered ? "Feil" : "Ikke besvart")}`;
+      });
       alert(`Detaljer for ${r.studentName} (${r.grade} ${r.className} – ${r.period}):\nPoeng: ${r.score} av ${r.total} (${pct}%)\n\n${lines.join("\n")}`);
     });
 
@@ -1671,7 +2012,7 @@ function openClassMatrix() {
   const fClass = document.getElementById("filter-class").value;
 
   const classRecords = cachedResults
-    .filter(r => r.period === fPeriod && r.grade === fGrade && r.className === fClass)
+    .filter(r => matchesPeriod(r.period, fPeriod) && r.grade === fGrade && r.className === fClass)
     .sort((a, b) => (a.studentName || "").localeCompare(b.studentName || "", "nb"));
 
   const titleEl = document.getElementById("class-matrix-title");
@@ -1687,7 +2028,7 @@ function openClassMatrix() {
     return;
   }
 
-// Hent oppgavene som gjelder for det valgte trinnet (med fortløpende nummer 1, 2, 3...)
+  // Hent oppgavene som gjelder for det valgte trinnet (med fortløpende nummer 1, 2, 3...)
   const gradeTasks = buildTasksForGrade(fGrade, "grade").filter(t => t.type !== "info");
 
   // Regn ut klassesnitt og antall under kritisk grense (< 20 %)
@@ -1712,8 +2053,12 @@ function openClassMatrix() {
 
   // Bygg rader for hver elev (sortert alfabetisk)
   let tbodyHtml = `<tbody>`;
-  const taskCorrectCounts = {};
-  gradeTasks.forEach(t => { taskCorrectCounts[t.taskKey] = 0; });
+  const taskScoreSums = {};
+  const taskMaxSums = {};
+  gradeTasks.forEach(t => {
+    taskScoreSums[t.taskKey] = 0;
+    taskMaxSums[t.taskKey] = 0;
+  });
 
   classRecords.forEach(r => {
     const pct = r.percentage ?? (r.total > 0 ? Math.round((r.score / r.total) * 100) : 0);
@@ -1723,21 +2068,34 @@ function openClassMatrix() {
     const resultByKey = {};
     (r.taskResults || []).forEach(tr => {
       const key = tr.taskKey || `26:${tr.originalNumber || tr.number}`;
-      resultByKey[key] = tr.correct;
+      resultByKey[key] = {
+        score: tr.score ?? (tr.correct ? 1 : 0),
+        maxScore: tr.maxScore ?? 1,
+        correct: tr.correct
+      };
     });
 
     tbodyHtml += `<tr class="${isCritical ? "row-critical" : ""}">`;
     tbodyHtml += `<td class="sticky-col"><strong>${r.studentName || "-"}</strong></td>`;
 
     gradeTasks.forEach(t => {
-      const ok = resultByKey[t.taskKey] === true;
-      if (ok) taskCorrectCounts[t.taskKey]++;
+      const res = resultByKey[t.taskKey] || { score: 0, maxScore: 1, correct: false };
+      taskScoreSums[t.taskKey] += res.score;
+      taskMaxSums[t.taskKey] += res.maxScore;
+
       const srcLabel = t.examSource === "25" ? "2025" : "2026";
-      tbodyHtml += `<td title="${r.studentName} – Oppgave ${t.number} (${srcLabel} nr. ${t.originalNumber}): ${ok ? "Riktig" : "Feil"}">${
-        ok
-          ? `<span class="dot-badge correct">✓</span>`
-          : `<span class="dot-badge wrong">✕</span>`
-      }</td>`;
+      if (res.maxScore > 1) {
+        const isFull = res.score === res.maxScore;
+        const isPartial = res.score > 0 && res.score < res.maxScore;
+        const badgeClass = isFull ? "correct" : (isPartial ? "partial" : "wrong");
+        tbodyHtml += `<td title="${r.studentName} – Oppgave ${t.number} (${srcLabel} nr. ${t.originalNumber}): ${res.score} av ${res.maxScore}"><span class="dot-badge ${badgeClass}">${res.score}/${res.maxScore}</span></td>`;
+      } else {
+        tbodyHtml += `<td title="${r.studentName} – Oppgave ${t.number} (${srcLabel} nr. ${t.originalNumber}): ${res.correct ? "Riktig" : "Feil"}">${
+          res.correct
+            ? `<span class="dot-badge correct">✓</span>`
+            : `<span class="dot-badge wrong">✕</span>`
+        }</td>`;
+      }
     });
 
     tbodyHtml += `<td><strong>${r.score} / ${r.total}</strong></td>`;
@@ -1747,15 +2105,16 @@ function openClassMatrix() {
   });
   tbodyHtml += `</tbody>`;
 
-  // Bunntekst med prosentandel som klarte hver enkelt oppgave i klassen
+  // Bunntekst med prosentandel riktige poeng på hver enkelt oppgave i klassen
   let tfootHtml = `<tfoot><tr><td class="sticky-col">Riktig i klassen (%)</td>`;
   gradeTasks.forEach(t => {
-    const taskPct = Math.round((taskCorrectCounts[t.taskKey] / classRecords.length) * 100);
-    tfootHtml += `<td title="Oppgave ${t.number}: ${taskCorrectCounts[t.taskKey]} av ${classRecords.length} elever">${taskPct}%</td>`;
+    const maxTotal = taskMaxSums[t.taskKey] || classRecords.length;
+    const taskPct = maxTotal > 0 ? Math.round((taskScoreSums[t.taskKey] / maxTotal) * 100) : 0;
+    tfootHtml += `<td title="Oppgave ${t.number}: ${taskScoreSums[t.taskKey]} av ${maxTotal} mulige poeng i klassen">${taskPct}%</td>`;
   });
   tfootHtml += `<td>-</td><td>${avgPct}%</td><td>-</td></tr></tfoot>`;
 
-tableEl.innerHTML = theadHtml + tbodyHtml + tfootHtml;
+  tableEl.innerHTML = theadHtml + tbodyHtml + tfootHtml;
   document.getElementById("class-matrix-modal").classList.remove("hidden");
 }
 

@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kartleggingsprøve i engelsk</title>
+  <link rel="icon" type="image/png" href="logo.svg">
+  <link rel="apple-touch-icon" href="logo.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,7 +15,7 @@
     
     <!-- STEG 1: Velg rolle -->
     <div id="portal-role-view" class="portal-card">
-      <div class="portal-logo">U</div>
+      <img src="logo.svg" alt="Kartleggingsprøve i engelsk" class="portal-logo-img" />
       <h1>Kartleggingsprøve i engelsk</h1>
       <p class="portal-subtitle">Velg hvordan du vil logge på</p>
       <div class="portal-role-buttons">
@@ -22,50 +24,33 @@
       </div>
     </div>
 
-    <!-- STEG 2A: Elevpålogging -->
+<!-- STEG 2A: Elevpålogging -->
     <div id="portal-student-view" class="portal-card hidden">
-      <button type="button" class="portal-back-btn" data-back="portal-role-view">← Tilbake</button>
+      <button type="button" class="portal-back-btn" data-back="portal-role-view">&#8592; Tilbake</button>
       <h2>Elevpålogging</h2>
-      <p class="portal-subtitle">Fyll ut informasjonen før du starter prøven</p>
+      <p class="portal-subtitle">Skriv inn prøvekoden fra læreren og hele navnet ditt</p>
 
       <form id="student-login-form" class="portal-form">
         <label>
-          Periode / skoleår
-          <select id="student-period" required></select>
+          Prøvekode (f.eks. H265A)
+          <input type="text" id="student-code" maxlength="5" placeholder="Skriv inn 5-tegns kode..." style="text-transform: uppercase; font-weight: 700; letter-spacing: 1px;" required autocomplete="off" />
         </label>
 
         <div class="portal-row-two">
           <label>
-            Trinn
-            <select id="student-grade" required>
-              <option value="" selected>Velg trinn...</option>
-              <option value="4. trinn">4. trinn</option>
-              <option value="5. trinn">5. trinn</option>
-              <option value="6. trinn">6. trinn</option>
-              <option value="7. trinn">7. trinn</option>
-            </select>
+            Trinn / periode
+            <input type="text" id="student-grade" placeholder="–" readonly style="background: #f6f8fa; color: #57606a;" />
           </label>
 
           <label>
             Klasse
-            <select id="student-class" required>
-              <option value="">Velg klasse...</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-              <option value="D">D</option>
-            </select>
+            <input type="text" id="student-class" placeholder="–" readonly style="background: #f6f8fa; color: #57606a;" />
           </label>
         </div>
 
         <label>
           Navn (fornavn og etternavn)
           <input type="text" id="student-name" placeholder="Skriv inn navnet ditt..." required autocomplete="off" />
-        </label>
-
-        <label>
-          Prøvekode (4 siffer)
-          <input type="password" id="student-code" inputmode="numeric" maxlength="10" placeholder="Skriv inn tallkode..." required autocomplete="off" />
         </label>
 
         <div id="student-login-error" class="portal-error-msg hidden"></div>
@@ -220,14 +205,9 @@
     </div>
   </div>
 
-  <!-- Topptekst med U-logo -->
+<!-- Topptekst med logo i venstre hjørne -->
   <header class="top-bar">
-    <div class="logo-u" aria-label="Prøveplattform">
-      <svg width="28" height="32" viewBox="0 0 28 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M0 0H7V19C7 22.866 10.134 26 14 26C17.866 26 21 22.866 21 19V0H28V19C28 26.732 21.732 32 14 32C6.26801 32 0 26.732 0 19V0Z" fill="#232B32"/>
-        <path d="M21 0H28V14H21V0Z" fill="#68A387"/>
-      </svg>
-    </div>
+    <img src="logo.svg" alt="Kartleggingsprøve i engelsk" class="corner-logo-img" />
 
     <!-- Lærerverktøy oppe i høyre hjørne -->
     <div id="teacher-tools" class="teacher-tools" style="display: none;">

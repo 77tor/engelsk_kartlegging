@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b4d89" />
+      <stop offset="100%" stop-color="#0d2849" />
+    </linearGradient>
+    <clipPath id="flagCircle">
+      <circle cx="92" cy="88" r="24" />
+    </clipPath>
+  </defs>
+
+  
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" />
+
+  
+  <path d="M22 36 C22 32, 26 30, 30 30 L61 34 L61 94 L30 90 C26 90, 22 87, 22 83 Z" fill="#ffffff" />
+  <path d="M106 36 C106 32, 102 30, 98 30 L67 34 L67 94 L98 90 C102 90, 106 87, 106 83 Z" fill="#eef4fc" />
+
+  
+  <rect x="29" y="39" width="26" height="15" rx="4" fill="#1b4d89" />
+  <text x="42" y="50.5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="0.4">ENG</text>
+
+  <rect x="29" y="60" width="24" height="4.5" rx="2" fill="#8cb8e0" />
+  <rect x="29" y="69" width="19" height="4.5" rx="2" fill="#b3d1ed" />
+  <rect x="29" y="78" width="22" height="4.5" rx="2" fill="#b3d1ed" />
+
+  
+  <path d="M77 45 L82 45 L87 40 L87 54 L82 49 L77 49 Z" fill="#1b4d89" />
+  <path d="M90 43 C92 45, 92 49, 90 51" fill="none" stroke="#1b4d89" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M94 40 C97.5 43.5, 97.5 50.5, 94 54" fill="none" stroke="#1b4d89" stroke-width="2.5" stroke-linecap="round" />
+
+  <rect x="75" y="60" width="22" height="4.5" rx="2" fill="#b3d1ed" />
+  <rect x="75" y="69" width="16" height="4.5" rx="2" fill="#b3d1ed" />
+
+  
+  <circle cx="92" cy="88" r="26" fill="#ffffff" />
+  <g clip-path="url(#flagCircle)">
+    
+    <rect x="66" y="62" width="52" height="52" fill="#012169" />
+    
+    <path d="M66 62 L118 114 M118 62 L66 114" stroke="#ffffff" stroke-width="9" />
+    
+    <path d="M66 62 L118 114 M118 62 L66 114" stroke="#C8102E" stroke-width="4.5" />
+    
+    <path d="M92 62 L92 114 M66 88 L118 88" stroke="#ffffff" stroke-width="14" />
+    
+    <path d="M92 62 L92 114 M66 88 L118 88" stroke="#C8102E" stroke-width="8.5" />
+  </g>
+  <circle cx="92" cy="88" r="24" fill="none" stroke="#ffffff" stroke-width="3" />
+</svg>
