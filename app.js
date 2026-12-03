@@ -1381,11 +1381,47 @@ function renderPagination() {
 }
 
 function openOverview() {
-  const modalContent = overviewModal.querySelector(".modal-content");
-  if (modalContent) {
-    modalContent.innerHTML = "";
-    buildFinalOverviewPanel(modalContent, { allowClose: true });
-  }
+  const box = overviewModal.firstElementChild;
+  if (!box) return;
+
+  const questionTasks = activeTasks
+    .map((task, idx) => ({ task, idx }))
+    .filter(({ task }) => task.type !== "info");
+
+  const answeredCount = questionTasks.filter(({ task }) => isTaskAnswered(task)).length;
+
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;font-size:20px;color:#1f2428;">Oversikt over oppgaver</h2>
+      <button type="button" id="close-overview-dynamic" style="background:none;border:none;font-size:24px;line-height:1;cursor:pointer;color:#57606a;">&times;</button>
+    </div>
+    <div id="dynamic-overview-grid" class="overview-grid"></div>
+    <div class="final-overview-legend" style="margin-top:16px;margin-bottom:4px;">
+      <span><i class="legend-box answered"></i> Besvart (${answeredCount} av ${questionTasks.length})</span>
+      <span><i class="legend-box"></i> Ikke besvart (${questionTasks.length - answeredCount})</span>
+    </div>
+  `;
+
+  const grid = box.querySelector("#dynamic-overview-grid");
+  questionTasks.forEach(({ task, idx }) => {
+    const answered = isTaskAnswered(task);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `overview-item ${answered ? "answered" : ""}`;
+    if (idx === currentIndex) btn.style.outline = "2px solid #004080";
+    btn.textContent = task.number;
+    btn.title = answered ? `Oppgave ${task.number}: Besvart` : `Oppgave ${task.number}: Ikke besvart`;
+    btn.addEventListener("click", () => {
+      overviewModal.classList.add("hidden");
+      goToTask(idx);
+    });
+    grid.appendChild(btn);
+  });
+
+  box.querySelector("#close-overview-dynamic").addEventListener("click", () => {
+    overviewModal.classList.add("hidden");
+  });
+
   overviewModal.classList.remove("hidden");
 }
 

@@ -356,3 +356,17 @@ tr.row-critical td { background-color: #fff6f6; }
 .subtle-incomplete-row { display: flex; justify-content: flex-end; margin-top: 12px; }
 .subtle-incomplete-btn { background: transparent; border: none; color: #8c959f; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px 6px; }
 .subtle-incomplete-btn:hover { color: #57606a; }
+
+.overview-grid .overview-item.answered,
+.overview-item.answered {
+  background: #0066cc !important;
+  border-color: #0066cc !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.overview-grid .overview-item.answered:hover,
+.overview-item.answered:hover {
+  background: #0052a3 !important;
+  border-color: #0052a3 !important;
+}
